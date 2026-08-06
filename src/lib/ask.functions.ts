@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import fs from "node:fs";
+import path from "node:path";
 
 import { appConfig } from "@/config/app-config";
 
@@ -24,6 +26,25 @@ const AskInput = z.object({
 
 const NO_ANSWER = "I couldn't find this information in the uploaded documents.";
 
+function getApiKey(): string {
+  let key = process.env.OPENROUTER_API_KEY || process.env.VITE_OPENROUTER_API_KEY;
+  if (!key || key.trim() === "") {
+    try {
+      const envPath = path.resolve(process.cwd(), ".env");
+      if (fs.existsSync(envPath)) {
+        const envContent = fs.readFileSync(envPath, "utf-8");
+        const match = envContent.match(/OPENROUTER_API_KEY=(.+)/);
+        if (match && match[1]) {
+          key = match[1].trim();
+        }
+      }
+    } catch {
+      /* ignore fs error */
+    }
+  }
+  return key ?? "";
+}
+
 export const askQuestion = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => AskInput.parse(data))
   .handler(async ({ data }) => {
@@ -31,10 +52,10 @@ export const askQuestion = createServerFn({ method: "POST" })
       return { answer: NO_ANSWER, model: appConfig.openrouter.model };
     }
 
-    const apiKey = process.env.OPENROUTER_API_KEY;
+    const apiKey = getApiKey();
     if (!apiKey) {
       throw new Error(
-        "OpenRouter API key is not configured. Add OPENROUTER_API_KEY in Project Settings.",
+        "OpenRouter API key is not configured. Please set OPENROUTER_API_KEY in .env file.",
       );
     }
 
@@ -63,8 +84,8 @@ export const askQuestion = createServerFn({ method: "POST" })
         headers: {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
-          "HTTP-Referer": "https://lovable.dev",
-          "X-Title": "Document Q&A",
+          "HTTP-Referer": "https://pdf-oracle.vercel.app",
+          "X-Title": "Document Q&A System",
         },
         body: JSON.stringify({
           model: appConfig.openrouter.model,
@@ -86,7 +107,7 @@ export const askQuestion = createServerFn({ method: "POST" })
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       throw new Error(
-        `OpenRouter request failed (${response.status}): ${detail.slice(0, 240)}`,
+        `OpenRouter API error (${response.status}): ${detail.slice(0, 300)}`,
       );
     }
 

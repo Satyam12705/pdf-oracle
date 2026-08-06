@@ -61,7 +61,10 @@ export function ChatPanel({ hasDocuments, onQuestionAsked }: Props) {
     try {
       const queryVec = await embedQuery(question);
       const results = await search(queryVec, appConfig.retrieval.topK);
-      const relevant = results.filter((r) => r.score >= appConfig.retrieval.minScore);
+      let relevant = results.filter((r) => r.score >= appConfig.retrieval.minScore);
+      if (relevant.length === 0 && results.length > 0) {
+        relevant = results.slice(0, 3);
+      }
 
       const sources: SourceCitation[] = relevant.map((r) => ({
         docName: r.docName,
