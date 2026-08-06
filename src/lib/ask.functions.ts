@@ -46,7 +46,7 @@ function getApiKey(): string {
 }
 
 export const askQuestion = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => AskInput.parse(data))
+  .validator((data: unknown) => AskInput.parse(data))
   .handler(async ({ data }) => {
     if (data.contexts.length === 0) {
       return { answer: NO_ANSWER, model: appConfig.openrouter.model };
@@ -77,6 +77,8 @@ export const askQuestion = createServerFn({ method: "POST" })
 
     const userMessage = `Context:\n${contextBlock}\n\nQuestion: ${data.question}`;
 
+    console.log(`[AskQuestion] Sending request to OpenRouter (model: ${appConfig.openrouter.model})...`);
+
     let response: Response;
     try {
       response = await fetch(`${appConfig.openrouter.baseUrl}/chat/completions`, {
@@ -87,6 +89,7 @@ export const askQuestion = createServerFn({ method: "POST" })
           "HTTP-Referer": "https://pdf-oracle.vercel.app",
           "X-Title": "Document Q&A System",
         },
+        signal: AbortSignal.timeout(25000), // 25s timeout so it never hangs
         body: JSON.stringify({
           model: appConfig.openrouter.model,
           temperature: appConfig.openrouter.temperature,
@@ -99,6 +102,7 @@ export const askQuestion = createServerFn({ method: "POST" })
         }),
       });
     } catch (err) {
+      console.error("[AskQuestion] Network error:", err);
       throw new Error(
         `Network error while contacting OpenRouter: ${(err as Error).message}`,
       );
@@ -106,6 +110,7 @@ export const askQuestion = createServerFn({ method: "POST" })
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
+      console.error(`[AskQuestion] OpenRouter error ${response.status}:`, detail);
       throw new Error(
         `OpenRouter API error (${response.status}): ${detail.slice(0, 300)}`,
       );
@@ -115,6 +120,7 @@ export const askQuestion = createServerFn({ method: "POST" })
       choices?: Array<{ message?: { content?: string } }>;
     };
     const answer = json.choices?.[0]?.message?.content?.trim() ?? "";
+    console.log("[AskQuestion] Success! Received answer length:", answer.length);
     return {
       answer: answer.length > 0 ? answer : NO_ANSWER,
       model: appConfig.openrouter.model,
