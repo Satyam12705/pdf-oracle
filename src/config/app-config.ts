@@ -9,7 +9,7 @@ export const appConfig = {
   },
   openrouter: {
     /** Any OpenRouter chat-completion model id. */
-    model: "google/gemini-2.5-flash",
+    model: "google/gemini-3.5-flash",
     baseUrl: "https://openrouter.ai/api/v1",
     temperature: 0.15,
     maxTokens: 900,
